@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}{{ q['title'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a href="{{ url_for('index') }}" class="subhead">← К вопросам</a>
+  <a class="button button-soft" href="{{ url_for('print_question', question_id=q['id']) }}" target="_blank">Версия для печати</a>
+</div>
+
+<article class="panel question-detail-panel">
+  <div class="tag-row"><span class="status {{ 'solved' if q['accepted_answer_id'] else '' }}">{{ 'ЕСТЬ РЕШЕНИЕ' if q['accepted_answer_id'] else 'ОЖИДАЕТ ОТВЕТА' }}</span></div>
+  <h1 class="question-title">{{ q['title'] }}</h1>
+  <div class="question-body">{{ q['body'] }}</div>
+  {% if question_images %}
+  <div class="post-images">
+    {% for image in question_images %}
+    <a class="post-image-link" href="{{ url_for('post_image', filename=image['filename']) }}" target="_blank" rel="noopener">
+      <img class="post-image" src="{{ url_for('post_image', filename=image['filename']) }}" alt="Фото к вопросу" loading="lazy">
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if tags %}<div class="question-tags question-tags-detail">{% for tag in tags %}<a class="tag" href="{{ url_for('index', tag=tag['slug']) }}"># {{ tag['name'] }}</a>{% endfor %}</div>{% endif %}
+  {% if tag_requests %}
+  <div class="tag-request-status">
+    <strong>Предложения тегов</strong>
+    {% for tag_request in tag_requests %}
+    <div class="tag-request-status-item">
+      <span>#{{ tag_request['name'] }}</span>
+      {% if tag_request['status']=='pending' %}<span class="tag-request-state pending">На рассмотрении у модератора</span>
+      {% elif tag_request['status']=='approved' %}<span class="tag-request-state approved">Добавлен и привязан</span>
+      {% elif tag_request['status']=='merged' %}<span class="tag-request-state merged">Объединён с #{{ tag_request['resolved_tag_name'] or 'существующим тегом' }}</span>
+      {% else %}<span class="tag-request-state rejected">Отклонён{% if tag_request['review_note'] %}: {{ tag_request['review_note'] }}{% endif %}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="meta"><a href="{{ url_for('profile', user_id=q['user_id']) }}">{{ q['username'] }}</a><span>· {{ q['created_at'] }}</span></div>
+  {% if g.user and (g.user['id']==q['user_id'] or g.user['role']=='admin') %}
+  <div class="question-owner-actions">
+    <a class="button button-soft button-small" href="{{ url_for('edit_question', question_id=q['id']) }}">Изменить</a>
+    <form action="{{ url_for('delete_question', question_id=q['id']) }}" method="post" onsubmit="return confirm('Удалить вопрос и ответы?')"><button class="button button-red button-small" type="submit">Удалить</button></form>
+  </div>
+  {% endif %}
+</article>
+
+<div class="page-head answer-section-heading">
+  <div><h1>Ответы</h1><p class="subhead">Автор вопроса может отметить ответ, который помог решить проблему.</p></div>
+</div>
+
+{% for a in answers %}
+<article id="answer-{{ a['id'] }}" class="answer-card {{ 'accepted' if q['accepted_answer_id']==a['id'] else '' }}">
+  <div class="answer-top">
+    <div class="meta" style="margin-top:0"><a href="{{ url_for('profile', user_id=a['user_id']) }}">{{ a['username'] }}</a><span>· {{ a['created_at'] }}</span></div>
+    {% if q['accepted_answer_id']==a['id'] %}<span class="accepted-label">✓ ПОЛЕЗНЫЙ ОТВЕТ</span>{% endif %}
+  </div>
+  <div class="answer-body">{{ a['body'] }}</div>
+  {% if a['images'] %}
+  <div class="post-images answer-images">
+    {% for image in a['images'] %}
+    <a class="post-image-link" href="{{ url_for('post_image', filename=image['filename']) }}" target="_blank" rel="noopener">
+      <img class="post-image" src="{{ url_for('post_image', filename=image['filename']) }}" alt="Фото к ответу {{ a['username'] }}" loading="lazy">
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if g.user and g.user['id']==q['user_id'] %}
+  <div class="answer-controls">
+    <form method="post" action="{{ url_for('accept_answer', question_id=q['id'], answer_id=a['id']) }}"><button class="button button-small {{ 'button-green' if q['accepted_answer_id']==a['id'] else 'button-soft' }}" type="submit">{{ 'Снять отметку' if q['accepted_answer_id']==a['id'] else 'Отметить решением' }}</button></form>
+  </div>
+  {% endif %}
+  {% if g.user and (g.user['id']==a['user_id'] or g.user['role']=='admin') %}
+  <details class="answer-management">
+    <summary class="hint">Управление ответом</summary>
+    <form class="answer-edit-form" method="post" enctype="multipart/form-data" action="{{ url_for('edit_answer', answer_id=a['id']) }}">
+      <textarea class="textarea" name="body" maxlength="3000" required>{{ a['body'] }}</textarea>
+      {% set existing_images = a['images'] %}
+      {% include 'Редактор изображений.html' %}
+      <button class="button button-soft button-small" type="submit">Сохранить ответ</button>
+    </form>
+    <form method="post" action="{{ url_for('delete_answer', answer_id=a['id']) }}"><button class="button button-red button-small" type="submit">Удалить</button></form>
+  </details>
+  {% endif %}
+</article>
+{% else %}
+<div class="panel"><p>Пока нет ответов. Станьте первым, кто поможет!</p></div>
+{% endfor %}
+
+{% if g.user %}
+<div class="form-card answer-form-card">
+  <h2>Ваш ответ</h2>
+  <form method="post" enctype="multipart/form-data">
+    <div class="field"><label for="answer-body">Текст ответа</label><textarea class="textarea" id="answer-body" name="body" minlength="5" maxlength="3000" required placeholder="Объясните решение и, если нужно, добавьте команды или пример кода."></textarea></div>
+    {% include 'Редактор изображений.html' %}
+    <button class="button button-primary" type="submit">Опубликовать ответ</button>
+  </form>
+</div>
+{% else %}
+<p class="subhead">Чтобы ответить, <a href="{{ url_for('login') }}">войдите в аккаунт</a>.</p>
+{% endif %}
+
+{% if g.user and g.user['id']!=q['user_id'] %}
+<div class="card"><h2>Обсудить вопрос лично?</h2><a class="button button-soft" href="{{ url_for('messages_home') }}">Перейти к приглашениям</a></div>
+{% endif %}
+{% endblock %}

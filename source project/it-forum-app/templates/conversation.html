@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+{% block title %}Чат с {{ other['username'] }}{% endblock %}
+{% block content %}
+<div class="messenger-page messenger-conversation-page">
+  <div class="messages-page-heading conversation-page-heading">
+    <div><span class="messages-eyebrow">ЛИЧНЫЕ СООБЩЕНИЯ</span><h1>Переписки</h1></div>
+    <a class="button button-soft back-to-forum" href="{{ url_for('messages_home') }}">← Все чаты</a>
+  </div>
+  <div class="messenger-shell messenger-chat-shell">
+    {% include 'Боковая панель чатов.html' %}
+    <section class="messenger-main active-chat-panel">
+      <header class="chat-header">
+        <a class="mobile-chat-back" href="{{ url_for('messages_home') }}" aria-label="Назад к чатам" title="Назад к чатам"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"></path></svg></a>
+        <a class="chat-avatar-link" href="{{ url_for('profile', user_id=other['id']) }}" aria-label="Открыть профиль {{ other['username'] }}"><span class="chat-avatar chat-header-avatar">{{ other['username'][:1]|upper }}</span></a>
+        <div class="chat-header-copy"><h2><a class="chat-user-link" href="{{ url_for('profile', user_id=other['id']) }}">{{ other['username'] }}</a></h2><p><span class="chat-presence-dot"></span> Личная переписка форума</p></div>
+        <a class="chat-profile-link" href="{{ url_for('profile', user_id=other['id']) }}" aria-label="Профиль пользователя" title="Профиль пользователя">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"></path></svg>
+        </a>
+        <form class="chat-delete-form" action="{{ url_for('delete_conversation', conversation_id=conversation['id']) }}" method="post" onsubmit="return confirm('Удалить чат и историю сообщений у обоих участников? Чтобы начать снова, понадобится новое приглашение.')">
+          <button class="chat-delete-button" type="submit" aria-label="Удалить чат" title="Удалить чат"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"></path></svg></button>
+        </form>
+      </header>
+      <div class="chat-messages" id="chat-messages" data-last-id="{{ messages[-1]['id'] if messages else 0 }}" aria-live="polite">
+        {% if messages %}<div class="chat-history-label"><span>Начало переписки</span></div>{% endif %}
+        {% for m in messages %}
+        <div class="chat-message-row {{ 'is-mine' if m['sender_id']==g.user['id'] else 'is-theirs' }}" data-message-id="{{ m['id'] }}">
+          {% if m['sender_id']!=g.user['id'] %}<span class="chat-avatar message-avatar">{{ m['username'][:1]|upper }}</span>{% endif %}
+          <div class="chat-bubble-stack">
+            {% if m['sender_id']!=g.user['id'] %}<span class="chat-message-author">{{ m['username'] }}</span>{% endif %}
+            <div class="chat-bubble">{{ m['body'] }}</div>
+            {% if m['images'] %}<div class="chat-message-images">{% for image in m['images'] %}<a href="{{ url_for('message_image', filename=image['filename']) }}" target="_blank" rel="noopener"><img src="{{ url_for('message_image', filename=image['filename']) }}" alt="Фото в личном сообщении" loading="lazy"></a>{% endfor %}</div>{% endif %}
+            <div class="chat-message-meta"><time>{{ m['created_at'][11:16] }}</time>{% if m['sender_id']==g.user['id'] %}<span class="chat-sent-check" title="Отправлено">✓</span>{% endif %}</div>
+          </div>
+        </div>
+        {% else %}
+        <div class="chat-empty-state"><span class="chat-empty-icon">✉</span><strong>Чат открыт</strong><p>Отправьте первое сообщение — оно появится здесь.</p></div>
+        {% endfor %}
+        <div id="chat-bottom"></div>
+      </div>
+      <form class="chat-composer" id="chat-form" method="post" enctype="multipart/form-data" action="{{ url_for('conversation', conversation_id=conversation['id']) }}">
+        <label class="chat-attach-button" for="chat-image-input" title="Прикрепить фото" aria-label="Прикрепить фото">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12.5 6.9-6.9a3.2 3.2 0 0 1 4.5 4.5l-8.9 8.9a5 5 0 0 1-7.1-7.1l8.5-8.5"></path><path d="M8.4 15.6 16 8"></path></svg>
+        </label>
+        <input class="chat-image-input" id="chat-image-input" type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple>
+        <textarea id="chat-input" name="body" rows="1" maxlength="2000" placeholder="Сообщение или подпись к фото…" aria-label="Текст сообщения"></textarea>
+        <button class="chat-send-button" type="submit" aria-label="Отправить сообщение" title="Отправить">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 17 8-17 8 3-8-3-8Z"></path><path d="M7 12h14"></path></svg>
+        </button>
+      </form>
+      <div class="chat-attachment-list" id="chat-attachment-list" hidden>
+        <div class="chat-attachment-items" id="chat-attachment-items"></div>
+        <button class="chat-clear-attachments" id="chat-clear-attachments" type="button">Убрать фото</button>
+      </div>
+      <div class="chat-composer-bottom"><span id="chat-send-error" role="status"></span><span>Enter — отправить · Shift+Enter — новая строка</span></div>
+    </section>
+  </div>
+</div>
+<script>
+const chatSearch = document.getElementById('conversation-search');
+if (chatSearch) {
+  chatSearch.addEventListener('input', () => {
+    const query = chatSearch.value.trim().toLocaleLowerCase();
+    document.querySelectorAll('[data-chat-item]').forEach(item => {
+      item.hidden = !item.dataset.search.includes(query);
+    });
+  });
+}
+
+const chatBox = document.getElementById('chat-messages');
+const chatForm = document.getElementById('chat-form');
+const chatInput = document.getElementById('chat-input');
+const chatError = document.getElementById('chat-send-error');
+const chatFileInput = document.getElementById('chat-image-input');
+const chatAttachmentList = document.getElementById('chat-attachment-list');
+const chatAttachmentItems = document.getElementById('chat-attachment-items');
+const chatClearAttachments = document.getElementById('chat-clear-attachments');
+const chatPreviewUrls = [];
+let lastMessageId = Number(chatBox.dataset.lastId || 0);
+
+function scrollChatToBottom() {
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function clearChatAttachmentPreviews() {
+  chatPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+  chatPreviewUrls.length = 0;
+  chatAttachmentItems.replaceChildren();
+}
+
+function renderChatAttachmentPreviews() {
+  clearChatAttachmentPreviews();
+  const files = Array.from(chatFileInput.files || []);
+  chatAttachmentList.hidden = files.length === 0;
+  files.forEach(file => {
+    const item = document.createElement('div');
+    item.className = 'chat-attachment-item';
+    const preview = document.createElement('img');
+    const previewUrl = URL.createObjectURL(file);
+    chatPreviewUrls.push(previewUrl);
+    preview.src = previewUrl;
+    preview.alt = '';
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    item.append(preview, name);
+    chatAttachmentItems.appendChild(item);
+  });
+}
+
+chatFileInput.addEventListener('change', () => {
+  const files = Array.from(chatFileInput.files || []);
+  const invalid = files.find(file => file.size > 5 * 1024 * 1024 || (file.type && !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)));
+  if (files.length > 4) {
+    chatFileInput.value = '';
+    chatError.textContent = 'К одному сообщению можно прикрепить не более четырёх фото.';
+  } else if (invalid) {
+    chatFileInput.value = '';
+    chatError.textContent = invalid.size > 5 * 1024 * 1024
+      ? `Фото «${invalid.name}» больше 5 МБ.`
+      : `Формат «${invalid.name}» не поддерживается. Выберите PNG, JPEG или WebP.`;
+  } else {
+    chatError.textContent = '';
+  }
+  renderChatAttachmentPreviews();
+});
+
+chatClearAttachments.addEventListener('click', () => {
+  chatFileInput.value = '';
+  chatError.textContent = '';
+  renderChatAttachmentPreviews();
+  chatFileInput.focus();
+});
+
+function updateChatPreview(message) {
+  const activeChat = document.querySelector('.chat-list-item.is-active');
+  if (!activeChat) return;
+  const snippet = activeChat.querySelector('.chat-snippet');
+  const time = activeChat.querySelector('time');
+  if (snippet) snippet.textContent = (message.mine ? 'Вы: ' : '') + message.body.replace(/\s+/g, ' ').slice(0, 42);
+  if (time) time.textContent = message.created_at.slice(11, 16);
+}
+
+function appendChatMessage(message) {
+  if (Number(message.id) <= lastMessageId) return;
+  const emptyState = chatBox.querySelector('.chat-empty-state');
+  if (emptyState) emptyState.remove();
+  const row = document.createElement('div');
+  row.className = 'chat-message-row ' + (message.mine ? 'is-mine' : 'is-theirs');
+  row.dataset.messageId = message.id;
+  if (!message.mine) {
+    const avatar = document.createElement('span');
+    avatar.className = 'chat-avatar message-avatar';
+    avatar.textContent = message.username.slice(0, 1).toLocaleUpperCase();
+    row.appendChild(avatar);
+  }
+  const stack = document.createElement('div');
+  stack.className = 'chat-bubble-stack';
+  if (!message.mine) {
+    const author = document.createElement('span');
+    author.className = 'chat-message-author';
+    author.textContent = message.username;
+    stack.appendChild(author);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+  bubble.textContent = message.body;
+  stack.appendChild(bubble);
+  if (Array.isArray(message.images) && message.images.length) {
+    const gallery = document.createElement('div');
+    gallery.className = 'chat-message-images';
+    message.images.forEach(image => {
+      const link = document.createElement('a');
+      link.href = image.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const photo = document.createElement('img');
+      photo.src = image.url;
+      photo.alt = 'Фото в личном сообщении';
+      photo.loading = 'lazy';
+      link.appendChild(photo);
+      gallery.appendChild(link);
+    });
+    stack.appendChild(gallery);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'chat-message-meta';
+  const time = document.createElement('time');
+  time.textContent = message.created_at.slice(11, 16);
+  meta.appendChild(time);
+  if (message.mine) {
+    const check = document.createElement('span');
+    check.className = 'chat-sent-check';
+    check.textContent = '✓';
+    meta.appendChild(check);
+  }
+  stack.appendChild(meta);
+  row.appendChild(stack);
+  chatBox.insertBefore(row, document.getElementById('chat-bottom'));
+  lastMessageId = Number(message.id);
+  updateChatPreview(message);
+  scrollChatToBottom();
+}
+
+chatForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const body = chatInput.value.trim();
+  const files = Array.from(chatFileInput.files || []);
+  if (!body && !files.length) {
+    chatError.textContent = 'Напишите сообщение или прикрепите фото.';
+    return;
+  }
+  const submitButton = chatForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  chatError.textContent = '';
+  try {
+    const formData = new FormData(chatForm);
+    formData.set('body', body);
+    const response = await fetch(chatForm.action, {
+      method: 'POST',
+      headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+      body: formData
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Не удалось отправить сообщение.');
+    appendChatMessage(result);
+    chatInput.value = '';
+    chatInput.style.height = 'auto';
+    chatFileInput.value = '';
+    renderChatAttachmentPreviews();
+    chatInput.focus();
+  } catch (error) {
+    chatError.textContent = error.message || 'Проверьте подключение и повторите отправку.';
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+chatInput.addEventListener('input', () => {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 140) + 'px';
+});
+chatInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+
+const updatesUrl = new URL({{ url_for('conversation_updates', conversation_id=conversation['id'])|tojson }}, window.location.href);
+async function pollChatUpdates() {
+  const url = new URL(updatesUrl);
+  url.searchParams.set('after_id', String(lastMessageId));
+  try {
+    const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+    if (!response.ok) return;
+    const updates = await response.json();
+    updates.messages.forEach(appendChatMessage);
+  } catch (error) {
+    return;
+  }
+}
+
+scrollChatToBottom();
+window.setInterval(pollChatUpdates, 4000);
+</script>
+{% endblock %}

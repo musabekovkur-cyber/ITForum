@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}Администрирование{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Администрирование</h1>
+    <p class="subhead">Управление аккаунтами, модерация вопросов и справочник тегов.</p>
+  </div>
+</div>
+
+<section class="panel admin-users-panel">
+  <div class="admin-section-heading">
+    <div>
+      <div class="admin-section-title"><h2>Пользователи</h2><span class="chat-count">{{ users|length }}</span></div>
+      <p class="subhead">Блокировка ограничивает вход и действия аккаунта. Удаление безвозвратно стирает его вопросы, ответы и переписки.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Пользователь</th><th>Роль</th><th>Регистрация</th><th>Статус</th><th>Действия</th></tr></thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td>{{ user['id'] }}</td>
+          <td class="admin-user-cell"><strong>{{ user['username'] }}</strong><small>{{ user['email'] }}</small></td>
+          <td>{{ 'Администратор' if user['role']=='admin' else 'Пользователь' }}</td>
+          <td>{{ user['created_at'][:10] }}</td>
+          <td><span class="status {{ 'banned' if user['is_banned'] else 'active' }}">{{ 'Заблокирован' if user['is_banned'] else 'Активен' }}</span></td>
+          <td>
+            {% if user['role']=='admin' %}
+              <span class="admin-protected">Администратор защищён</span>
+            {% else %}
+              <div class="admin-actions">
+                <form method="post">
+                  <input type="hidden" name="user_id" value="{{ user['id'] }}">
+                  <input type="hidden" name="action" value="{{ 'unban_user' if user['is_banned'] else 'ban_user' }}">
+                  <button class="button button-small {{ 'button-green' if user['is_banned'] else 'button-soft' }}" type="submit">{{ 'Разблокировать' if user['is_banned'] else 'Заблокировать' }}</button>
+                </form>
+                <form method="post" onsubmit="return confirm('Удалить пользователя, его вопросы, ответы и переписки? Это действие нельзя отменить.')">
+                  <input type="hidden" name="user_id" value="{{ user['id'] }}">
+                  <input type="hidden" name="action" value="delete_user">
+                  <button class="button button-small button-red" type="submit">Удалить</button>
+                </form>
+              </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="admin-empty">Пользователей пока нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel tag-review-panel" style="margin-top:15px">
+  <div class="tag-review-heading"><h2>Предложения новых тегов</h2><span class="chat-count">{{ pending_tag_requests|length }}</span></div>
+  <p class="subhead">Новые теги можно одобрить или объединить с уже существующими. В обоих случаях выбранный тег автоматически привяжется к вопросу.</p>
+  {% for item in pending_tag_requests %}
+  <article class="tag-review-card">
+    <div class="tag-review-main">
+      <div class="tag-review-title"><span class="tag">#{{ item['name'] }}</span><span class="tag-review-requester">от {{ item['requester_name'] }} · {{ item['created_at'][:16] }}</span></div>
+      <p class="tag-review-reason">{{ item['reason'] }}</p>
+      <div class="tag-review-question"><a href="{{ url_for('question', question_id=item['question_id']) }}">{{ item['question_title'] }}</a><span>{{ item['tag_count'] }} из 5 тегов</span></div>
+    </div>
+    <div class="tag-review-actions">
+      <form method="post">
+        <input type="hidden" name="action" value="approve_tag_request"><input type="hidden" name="request_id" value="{{ item['id'] }}">
+        <button class="button button-small button-green" type="submit">Одобрить тег</button>
+      </form>
+      <form method="post" class="tag-merge-form">
+        <input type="hidden" name="action" value="merge_tag_request"><input type="hidden" name="request_id" value="{{ item['id'] }}">
+        <label class="sr-only" for="merge-tag-{{ item['id'] }}">Существующий тег для объединения</label>
+        <select class="select tag-merge-select" id="merge-tag-{{ item['id'] }}" name="target_tag_id" required>
+          <option value="">Объединить с тегом…</option>
+          {% for t in tags %}<option value="{{ t['id'] }}">#{{ t['name'] }}</option>{% endfor %}
+        </select>
+        <button class="button button-small button-soft" type="submit">Объединить</button>
+      </form>
+      <form method="post" class="tag-reject-form">
+        <input type="hidden" name="action" value="reject_tag_request"><input type="hidden" name="request_id" value="{{ item['id'] }}">
+        <input class="input tag-reject-note" name="review_note" maxlength="300" placeholder="Причина отказа (необязательно)" aria-label="Причина отказа">
+        <button class="button button-small button-red" type="submit">Отклонить</button>
+      </form>
+    </div>
+  </article>
+  {% else %}<p class="tag-review-empty">Ожидающих предложений нет.</p>{% endfor %}
+</section>
+
+<section class="panel" style="margin-top:15px">
+  <h2>Вопросы форума</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Автор</th><th>Вопрос</th><th>Статус</th><th>Действие</th></tr></thead>
+      <tbody>
+        {% for q in questions %}
+        <tr>
+          <td>{{ q['id'] }}</td>
+          <td>{{ q['username'] }}</td>
+          <td><a href="{{ url_for('question', question_id=q['id']) }}">{{ q['title'] }}</a></td>
+          <td>{{ 'Скрыт' if q['is_hidden'] else 'Виден' }}</td>
+          <td>
+            <form method="post">
+              <input type="hidden" name="id" value="{{ q['id'] }}">
+              <input type="hidden" name="action" value="{{ 'show_question' if q['is_hidden'] else 'hide_question' }}">
+              <button class="button button-small {{ 'button-green' if q['is_hidden'] else 'button-red' }}" type="submit">{{ 'Показать' if q['is_hidden'] else 'Скрыть' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid" style="margin-top:15px">
+  <section class="panel">
+    <h2>Теги</h2>
+    {% for t in tags %}
+    <div class="admin-row"><span class="tag">#{{ t['name'] }}</span><form method="post"><input type="hidden" name="action" value="delete_tag"><input type="hidden" name="id" value="{{ t['id'] }}"><button class="button button-red button-small" type="submit">Удалить</button></form></div>
+    {% else %}<p class="subhead">Тегов пока нет.</p>{% endfor %}
+  </section>
+  <aside class="card">
+    <h2>Добавить теги</h2>
+    <form method="post">
+      <input type="hidden" name="action" value="add_tags">
+      <div class="field">
+        <label for="admin-tag-names">Названия тегов</label>
+        <textarea class="textarea" id="admin-tag-names" name="names" rows="4" maxlength="1000" required placeholder="Python, Django, PostgreSQL"></textarea>
+        <div class="hint">Перечислите теги через запятую, точку с запятой или с новой строки. До 25 за раз.</div>
+      </div>
+      <button class="button button-primary" type="submit">Добавить теги</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

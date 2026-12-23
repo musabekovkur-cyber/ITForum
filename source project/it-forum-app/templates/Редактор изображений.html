@@ -1,0 +1,11 @@
+<div class="field image-upload-field">
+  <div class="image-editor" data-image-editor data-max-files="4" data-max-bytes="5242880" data-existing-count="{{ existing_images|length if existing_images is defined else 0 }}">
+    <label class="image-upload-label">
+      <span>Фото и пометки на них</span>
+      <input class="image-file-input" type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple data-image-input>
+    </label>
+    <p class="hint">До 4 изображений PNG, JPEG или WebP, размер каждого — до 5 МБ. После выбора можно рисовать поверх фото.</p>
+    <div class="image-editor-status" data-image-status role="status" aria-live="polite"></div>
+    <div class="image-editor-preview-list" data-image-preview-list></div>
+  </div>
+</div>

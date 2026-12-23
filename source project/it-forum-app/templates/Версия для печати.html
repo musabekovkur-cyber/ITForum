@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Карточка вопроса №{{ q['id'] }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<main class="container">
+  <article class="print-sheet">
+    <p class="hint">ИТ-ФОРУМ · КАРТОЧКА ВОПРОСА №{{ q['id'] }}</p>
+    <h1>{{ q['title'] }}</h1>
+    <p class="meta">Автор: {{ q['username'] }} · создан: {{ q['created_at'] }}</p>
+    <div class="tag-row">{% for t in tags %}<span class="tag">#{{ t['name'] }}</span>{% endfor %}</div>
+    <h2>Описание вопроса</h2>
+    <p class="question-body">{{ q['body'] }}</p>
+    {% if question_images %}<div class="post-images">{% for image in question_images %}<img class="post-image" src="{{ url_for('post_image', filename=image['filename']) }}" alt="Фото к вопросу">{% endfor %}</div>{% endif %}
+    <h2>Ответы сообщества</h2>
+    {% for a in answers %}
+    <section class="answer-card {{ 'accepted' if q['accepted_answer_id']==a['id'] else '' }}">
+      <div class="meta">{{ a['username'] }} · {{ a['created_at'] }}{% if q['accepted_answer_id']==a['id'] %} · ПРИНЯТО АВТОРОМ{% endif %}</div>
+      <p class="answer-body">{{ a['body'] }}</p>
+      {% if a['images'] %}<div class="post-images">{% for image in a['images'] %}<img class="post-image" src="{{ url_for('post_image', filename=image['filename']) }}" alt="Фото к ответу">{% endfor %}</div>{% endif %}
+    </section>
+    {% else %}<p>Ответов пока нет.</p>{% endfor %}
+    <hr>
+    <p class="hint">Сформировано IT-форумом. Этот документ содержит вопрос, теги, ответы и отметку решения.</p>
+    <button class="button button-primary" onclick="window.print()">Печать / сохранить PDF</button>
+  </article>
+</main>
+</body>
+</html>

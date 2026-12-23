@@ -1,0 +1,23 @@
+<aside class="messenger-sidebar">
+  <div class="messenger-sidebar-head">
+    <div class="messenger-sidebar-title"><h2>Сообщения</h2><span class="chat-count">{{ conversations|length }}</span></div>
+    <label class="chat-search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+      <input id="conversation-search" type="search" placeholder="Поиск по чатам" autocomplete="off">
+    </label>
+  </div>
+  <nav class="chat-list" id="conversation-list" aria-label="Список переписок">
+    {% for c in conversations %}
+    <a class="chat-list-item {{ 'is-active' if c['id']==active_conversation_id else '' }}" href="{{ url_for('conversation', conversation_id=c['id']) }}" data-chat-item data-search="{{ (c['other_name'] ~ ' ' ~ (c['last_body'] or ''))|lower }}">
+      <span class="chat-avatar">{{ c['other_name'][:1]|upper }}</span>
+      <span class="chat-list-copy">
+        <span class="chat-list-top"><strong>{{ c['other_name'] }}</strong><time>{{ c['last_at'][11:16] if c['last_at'] else '' }}</time></span>
+        <span class="chat-list-bottom"><span class="chat-snippet">{% if c['last_body'] %}{% if c['last_sender_id']==g.user['id'] %}<span class="chat-you">Вы: </span>{% endif %}{{ c['last_body']|replace('\n',' ')|truncate(42, True, '…') }}{% else %}Начните переписку{% endif %}</span><span class="chat-list-indicators">{% if c['unread_count'] %}<span class="chat-list-unread" aria-label="{{ c['unread_count'] }} непрочитанных сообщений">{{ '99+' if c['unread_count']>99 else c['unread_count'] }}</span>{% endif %}<span class="chat-list-arrow">›</span></span></span>
+      </span>
+    </a>
+    {% else %}
+    <div class="chat-list-empty"><span class="chat-empty-icon">✉</span><strong>Пока нет чатов</strong><span>Принятое приглашение появится здесь.</span></div>
+    {% endfor %}
+  </nav>
+  <div class="messenger-sidebar-foot"><span>Личные переписки участников форума</span></div>
+</aside>

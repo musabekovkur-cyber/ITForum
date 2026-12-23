@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}IT-форум{% endblock %} · IT-форум</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='8') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">IT</span><span>форум<span class="brand-dot">.</span><small>вопросы · ответы · сообщество</small></span></a>
+  <nav class="nav">
+    <a class="nav-link-with-dot" href="{{ url_for('index') }}"{% if g.user and g.unread_answer_count %} aria-label="Вопросы — есть новые ответы"{% endif %}>
+      <span>Вопросы</span>{% if g.user and g.unread_answer_count %}<span class="nav-unread-dot" aria-hidden="true" title="Есть новые ответы"></span>{% endif %}
+    </a>
+    {% if g.user %}
+    <a class="messages-nav-link nav-link-with-dot" href="{{ url_for('messages_home') }}"{% if g.unread_message_count or g.unread_invite_count %} aria-label="Личные сообщения — есть новые сообщения или приглашения"{% endif %}>
+      <span>Личные сообщения</span>{% if g.unread_message_count or g.unread_invite_count %}<span class="nav-unread-dot" aria-hidden="true" title="Есть новые сообщения или приглашения"></span>{% endif %}
+    </a>
+    {% endif %}
+    {% if g.user and g.user['role'] == 'admin' %}<a href="{{ url_for('admin') }}">Администрирование</a><a href="{{ url_for('stats') }}">Статистика</a>{% endif %}
+  </nav>
+  <div class="account">
+    {% if g.user %}
+      <a class="user-chip" href="{{ url_for('profile', user_id=g.user['id']) }}">{{ g.user['username'] }}</a>
+      <a class="button button-soft button-small" href="{{ url_for('login') }}">Сменить пользователя</a>
+      <form action="{{ url_for('logout') }}" method="post"><button class="button button-quiet" type="submit">Выйти</button></form>
+    {% else %}
+      <a href="{{ url_for('login') }}">Войти</a><a class="button button-primary" href="{{ url_for('register') }}">Регистрация</a>
+    {% endif %}
+  </div>
+</header>
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flash-stack">
+      {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+    </div>{% endif %}
+  {% endwith %}
+  {% if request.args.get('welcome') == '1' and g.user %}<div class="flash success">Вход выполнен: {{ g.user['username'] }}.</div>
+  {% elif request.args.get('welcome') == 'registered' and g.user %}<div class="flash success">Аккаунт создан. Добро пожаловать на форум!</div>
+  {% elif request.args.get('welcome') == 'signed-out' and not g.user %}<div class="flash info">Вы вышли из аккаунта.</div>
+  {% elif request.args.get('welcome') == 'chat-deleted' and g.user %}<div class="flash info">Чат удалён. Чтобы начать переписку заново, отправьте новое приглашение.</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer"><span>IT-форум · учебный проект</span><span>Уважительное общение и проверяемые решения</span></footer>
+<script src="{{ url_for('static', filename='image-editor.js', v='3') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Python virtual environments and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local databases and uploaded user files
+*.sqlite3
+*.db
+uploads/
+
+# Local secrets and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# PyCharm project files
+.idea/
+*.iml

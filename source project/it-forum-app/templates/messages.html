@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}Сообщения{% endblock %}
+{% block content %}
+<div class="messenger-page">
+  <div class="messages-page-heading">
+    <div>
+      <span class="messages-eyebrow">IT-ФОРУМ · ЛИЧНЫЕ СООБЩЕНИЯ</span>
+      <h1>Ваши чаты</h1>
+      <p>Переписывайтесь и делитесь решениями с участниками сообщества.</p>
+    </div>
+    <details class="new-chat-details">
+      <summary class="button button-primary"><span class="new-chat-plus">＋</span> Новый чат</summary>
+      <div class="new-chat-popover">
+        <h2>Начать переписку</h2>
+        <p>Отправьте приглашение. Получатель принимает его — и чат сразу открывается.</p>
+        <form method="post" action="{{ url_for('create_invite') }}">
+          <div class="field">
+            <label for="recipient-id">Кому</label>
+            <select class="select" id="recipient-id" name="recipient_id" required>
+              <option value="">Выберите пользователя</option>
+              {% for p in people %}<option value="{{ p['id'] }}">{{ p['username'] }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="invite-note">Первое сообщение</label>
+            <textarea class="textarea" id="invite-note" name="note" minlength="1" maxlength="500" required placeholder="Например, хочу обсудить ваш ответ…"></textarea>
+          </div>
+          <button class="button button-primary" type="submit">Отправить приглашение</button>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  {% set pending_invites = incoming|selectattr('status', 'equalto', 'pending')|list %}
+  {% if pending_invites %}
+  <section class="message-requests">
+    <div class="message-requests-heading"><div><span class="request-icon">✉</span><div><h2>Запросы на переписку</h2><p>При принятии чат сразу появится в списке переписок.</p></div></div><span class="request-count">{{ pending_invites|length }}</span></div>
+    <div class="request-grid">
+      {% for i in pending_invites %}
+      <article class="request-card">
+        <span class="chat-avatar request-avatar">{{ i['sender_name'][:1]|upper }}</span>
+        <div class="request-copy"><strong>{{ i['sender_name'] }}</strong><p>{{ i['note'] }}</p></div>
+        <div class="request-actions">
+          <form method="post" action="{{ url_for('respond_invite', invite_id=i['id']) }}"><input type="hidden" name="choice" value="accepted"><button class="button button-green button-small" type="submit">Принять</button></form>
+          <form method="post" action="{{ url_for('respond_invite', invite_id=i['id']) }}"><input type="hidden" name="choice" value="rejected"><button class="button button-quiet button-small" type="submit">Отклонить</button></form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="messenger-shell messenger-inbox-shell">
+    {% include 'Боковая панель чатов.html' %}
+    <section class="messenger-main chat-welcome">
+      <div class="chat-welcome-content">
+        <div class="chat-welcome-art" aria-hidden="true">
+          <svg viewBox="0 0 100 100"><path d="M20 22h60a12 12 0 0 1 12 12v31a12 12 0 0 1-12 12H46L27 90v-13h-7A12 12 0 0 1 8 65V34a12 12 0 0 1 12-12Z"></path><path d="M28 43h44M28 55h30"></path></svg>
+        </div>
+        <span class="messages-eyebrow">ВАШЕ ПРОСТРАНСТВО ДЛЯ ОБЩЕНИЯ</span>
+        <h2>Выберите чат</h2>
+        <p>Откройте переписку из списка слева или начните новый чат с участником форума.</p>
+        <div class="chat-welcome-hint"><span>🔒</span> Чат откроется сразу после принятия приглашения получателем.</div>
+      </div>
+    </section>
+  </div>
+
+  {% if outgoing %}
+  <details class="sent-requests"{% if unread_outcome_invite_ids %} open{% endif %}>
+    <summary><span>Отправленные приглашения</span><span class="sent-request-count">{{ outgoing|length }}</span></summary>
+    <div class="sent-request-list">
+      {% for i in outgoing %}
+      <div class="sent-request-row"><span class="chat-avatar sent-avatar">{{ i['recipient_name'][:1]|upper }}</span><div class="sent-request-copy"><strong>{{ i['recipient_name'] }}</strong><span>{{ i['note'] }}</span></div><span class="invite-state {{ 'accepted' if i['status']=='accepted' else ('rejected' if i['status']=='rejected' else 'pending') }}">{% if i['status']=='pending' %}Ожидает ответа{% elif i['status']=='accepted' %}Чат открыт{% else %}Отклонено{% endif %}</span></div>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</div>
+<script>
+const chatSearch = document.getElementById('conversation-search');
+if (chatSearch) {
+  chatSearch.addEventListener('input', () => {
+    const query = chatSearch.value.trim().toLocaleLowerCase();
+    document.querySelectorAll('[data-chat-item]').forEach(item => {
+      item.hidden = !item.dataset.search.includes(query);
+    });
+  });
+}
+</script>
+{% endblock %}

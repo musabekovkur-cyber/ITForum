@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}Ошибка {{ code }}{% endblock %}{% block content %}<div class="panel error-box"><strong>{{ code }}</strong><h1>{{ message }}</h1><p class="subhead">Вернитесь на главную или проверьте права и введённые данные.</p><a class="button button-primary" href="{{ url_for('index') }}">На главную</a></div>{% endblock %}

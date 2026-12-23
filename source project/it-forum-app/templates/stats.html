@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Статистика{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Статистика форума</h1>
+    <p class="subhead">Сводка доступна только модератору.</p>
+  </div>
+</div>
+<section class="admin-stats-grid" aria-label="Показатели форума">
+  {% for metric in metrics %}
+  <article class="panel admin-stat-card">
+    <span>{{ metric['label'] }}</span>
+    <strong>{{ metric['value'] }}</strong>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

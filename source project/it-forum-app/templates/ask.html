@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Редактировать вопрос' if q else 'Задать вопрос' }}{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>{{ 'Редактировать вопрос' if q else 'Задать вопрос' }}</h1>
+  <p class="subhead">Опишите проблему так, чтобы другим участникам было понятно, что уже пробовали.</p>
+  <form method="post" enctype="multipart/form-data">
+    <div class="field">
+      <label for="question-title">Заголовок</label>
+      <input class="input" id="question-title" name="title" minlength="8" maxlength="120" required value="{{ request.form.get('title', q['title'] if q else '') }}" placeholder="Например: Как настроить виртуальное окружение Python?">
+      <div class="hint">От 8 до 120 символов.</div>
+    </div>
+    <div class="field">
+      <label for="question-body">Описание</label>
+      <textarea class="textarea" id="question-body" name="body" minlength="20" maxlength="5000" required placeholder="Контекст, сообщение об ошибке, ожидаемый и фактический результат…">{{ request.form.get('body', q['body'] if q else '') }}</textarea>
+      <div class="hint">От 20 до 5000 символов.</div>
+    </div>
+    <div class="field">
+      <span class="field-label">Теги — выберите до 5</span>
+      <div class="check-grid">
+        {% for tag in tags %}
+        <label class="check-item"><input type="checkbox" name="tags" value="{{ tag['id'] }}" {% if selected_tag_ids is defined and tag['id'] in selected_tag_ids %}checked{% endif %}>#{{ tag['name'] }}</label>
+        {% endfor %}
+      </div>
+      <div class="hint">Если нужного тега нет, предложите его ниже. После одобрения он автоматически добавится к вопросу.</div>
+    </div>
+    <details class="tag-suggestion-details" {% if suggested_tag_value %}open{% endif %}>
+      <summary>Не нашли нужный тег? Предложить новый</summary>
+      <div class="tag-suggestion-fields">
+        <div class="field">
+          <label for="suggested-tag">Название тега</label>
+          <input class="input" id="suggested-tag" name="suggested_tag" maxlength="30" value="{{ suggested_tag_value|default('') }}" placeholder="Например: FastAPI">
+        </div>
+        <div class="field">
+          <label for="tag-reason">Почему нужен этот тег?</label>
+          <textarea class="textarea" id="tag-reason" name="tag_reason" minlength="5" maxlength="300" placeholder="Коротко опишите, для каких вопросов он пригодится.">{{ tag_reason_value|default('') }}</textarea>
+          <div class="hint">Если тег новый, модератор проверит предложение. Опубликовать вопрос можно сразу.</div>
+        </div>
+      </div>
+    </details>
+    {% if existing_images is defined and existing_images %}
+    <div class="existing-post-images">
+      <span class="field-label">Уже прикреплённые фото</span>
+      <div class="post-images">
+        {% for image in existing_images %}<a class="post-image-link" href="{{ url_for('post_image', filename=image['filename']) }}" target="_blank" rel="noopener"><img class="post-image" src="{{ url_for('post_image', filename=image['filename']) }}" alt="Прикреплённое фото" loading="lazy"></a>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% include 'Редактор изображений.html' %}
+    <button class="button button-primary" type="submit">{{ 'Сохранить изменения' if q else 'Опубликовать вопрос' }}</button>
+    <a class="button button-quiet" href="{{ url_for('index') }}">Отмена</a>
+  </form>
+</div>
+{% endblock %}

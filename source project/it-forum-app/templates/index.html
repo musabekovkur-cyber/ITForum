@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Лента вопросов{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <span class="hero-kicker">IT-ФОРУМ · ВОПРОСЫ И ОТВЕТЫ</span>
+    <h1>Разбираемся в IT<br>вместе.</h1>
+    <p>Задайте вопрос, поделитесь решением или найдите ответ в опыте сообщества.</p>
+    <a class="button button-primary hero-action" href="{{ url_for('ask') }}">Задать вопрос <span>→</span></a>
+  </div>
+</section>
+
+<div class="page-head question-feed-heading">
+  <div><h1>Вопросы сообщества</h1><p class="subhead">Свежие обсуждения от участников форума.</p></div>
+</div>
+
+<div class="grid question-feed-grid">
+  <section>
+    <form class="filters" method="get" action="{{ url_for('index') }}">
+      {% if g.preview_auth_token %}<input type="hidden" name="auth" value="{{ g.preview_auth_token }}">{% endif %}
+      <div class="search"><input class="input" name="q" value="{{ search }}" placeholder="Поиск по вопросам"><button class="button button-primary" type="submit">Найти</button></div>
+      {% for tag_slug in selected_tags %}<input type="hidden" name="tag" value="{{ tag_slug }}">{% endfor %}
+      {% if selected_tags %}<a class="button button-soft" href="{{ url_for('index', q=search) }}">Сбросить фильтры ×</a>{% endif %}
+    </form>
+    {% for q in questions %}
+    <article class="question-card">
+      <div class="question-card-top"><span class="status {{ 'solved' if q['accepted_answer_id'] else '' }}">{{ 'РЕШЁН' if q['accepted_answer_id'] else 'ОТКРЫТ' }}</span><time>{{ q['created_at'][:10] }}</time></div>
+      <h3><a href="{{ url_for('question', question_id=q['id']) }}">{{ q['title'] }}</a></h3>
+      <p>{{ q['body'][:210] }}{% if q['body']|length > 210 %}…{% endif %}</p>
+      {% if q['tags'] %}<div class="question-tags question-tags-list">{% for tag in q['tags'] %}<a class="tag" href="{{ url_for('index', tag=tag['slug']) }}"># {{ tag['name'] }}</a>{% endfor %}</div>{% endif %}
+      <div class="meta"><span>{{ q['answer_count'] }} ответ(ов)</span><span>·</span><a href="{{ url_for('profile', user_id=q['user_id']) }}">{{ q['username'] }}</a><span>· {{ q['created_at'][11:16] }}</span></div>
+    </article>
+    {% else %}
+    <div class="panel"><b>Пока нет подходящих вопросов.</b><p class="subhead">Измените поиск или создайте первый вопрос сообщества.</p></div>
+    {% endfor %}
+  </section>
+  <aside class="feed-sidebar">
+    <div class="card tag-filter-card">
+      <h2>Фильтр по тегам</h2>
+      <p class="hint">Можно выбрать несколько: покажутся вопросы со всеми выбранными тегами.</p>
+      <form class="tag-filter-form" method="get" action="{{ url_for('index') }}">
+        {% if g.preview_auth_token %}<input type="hidden" name="auth" value="{{ g.preview_auth_token }}">{% endif %}
+        <input type="hidden" name="q" value="{{ search }}">
+        <div class="tag-filter-options">
+          {% for tag in tags %}
+          <label class="tag-filter-option"><input type="checkbox" name="tag" value="{{ tag['slug'] }}" {% if tag['slug'] in selected_tags %}checked{% endif %}><span># {{ tag['name'] }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="tag-filter-actions"><button class="button button-primary button-small" type="submit">Применить</button>{% if selected_tags %}<a class="button button-quiet button-small" href="{{ url_for('index', q=search) }}">Очистить</a>{% endif %}</div>
+      </form>
+    </div>
+    <div class="card feed-guide"><h2>Как устроен форум</h2><p class="subhead">Автор вопроса отмечает ответ, который решил его проблему. После принятия приглашения чат открывается сразу.</p></div>
+  </aside>
+</div>
+{% endblock %}
